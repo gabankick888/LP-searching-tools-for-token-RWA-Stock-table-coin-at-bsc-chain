@@ -1,0 +1,161 @@
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract BSCAssetLPScanner {
+
+    enum AssetType {
+        TOKEN,
+        RWA,
+        STOCK,
+        STABLECOIN
+    }
+
+    struct Asset {
+        string name;
+        address tokenAddress;
+        AssetType assetType;
+        uint256 liquidity;
+        uint256 volume24h;
+        uint256 marketCap;
+        uint256 apy;
+        bool active;
+    }
+
+    address public owner;
+    uint256 public assetCount;
+
+    mapping(uint256 => Asset) public assets;
+
+    event AssetAdded(
+        uint256 indexed id,
+        string name,
+        address token,
+        AssetType assetType
+    );
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    modifier onlyOwner() {
+        require(msg.sender == owner, "Not owner");
+        _;
+    }
+
+    // Add asset to scanner database
+    function addAsset(
+        string memory name,
+        address token,
+        AssetType assetType,
+        uint256 liquidity,
+        uint256 volume24h,
+        uint256 marketCap,
+        uint256 apy
+    ) external onlyOwner {
+
+        assetCount++;
+
+        assets[assetCount] = Asset({
+            name: name,
+            tokenAddress: token,
+            assetType: assetType,
+            liquidity: liquidity,
+            volume24h: volume24h,
+            marketCap: marketCap,
+            apy: apy,
+            active: true
+        });
+
+        emit AssetAdded(
+            assetCount,
+            name,
+            token,
+            assetType
+        );
+    }
+
+    // Update LP information
+    function updateLP(
+        uint256 id,
+        uint256 liquidity,
+        uint256 volume24h,
+        uint256 apy
+    ) external onlyOwner {
+
+        require(assets[id].active, "Asset not found");
+
+        assets[id].liquidity = liquidity;
+        assets[id].volume24h = volume24h;
+        assets[id].apy = apy;
+    }
+
+    // Search assets by category
+    function searchByType(
+        AssetType assetType
+    ) external view returns (Asset[] memory) {
+
+        uint256 count;
+
+        for(uint256 i = 1; i <= assetCount; i++) {
+            if(
+                assets[i].active &&
+                assets[i].assetType == assetType
+            ) {
+                count++;
+            }
+        }
+
+        Asset[] memory results = new Asset[](count);
+        uint256 index;
+
+        for(uint256 i = 1; i <= assetCount; i++) {
+            if(
+                assets[i].active &&
+                assets[i].assetType == assetType
+            ) {
+                results[index] = assets[i];
+                index++;
+            }
+        }
+
+        return results;
+    }
+
+    // Search by minimum liquidity
+    function searchByLiquidity(
+        uint256 minLiquidity
+    ) external view returns (Asset[] memory) {
+
+        uint256 count;
+
+        for(uint256 i = 1; i <= assetCount; i++) {
+            if(
+                assets[i].active &&
+                assets[i].liquidity >= minLiquidity
+            ) {
+                count++;
+            }
+        }
+
+        Asset[] memory results = new Asset[](count);
+        uint256 index;
+
+        for(uint256 i = 1; i <= assetCount; i++) {
+            if(
+                assets[i].active &&
+                assets[i].liquidity >= minLiquidity
+            ) {
+                results[index] = assets[i];
+                index++;
+            }
+        }
+
+        return results;
+    }
+
+    // Deactivate asset
+    function deactivateAsset(uint256 id) external onlyOwner {
+        assets[id].active = false;
+    }
+}
